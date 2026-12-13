@@ -365,18 +365,33 @@ impl Session {
             .header("X-Requested-With", "XMLHttpRequest")
             .send()
             .await?;
-        Self::restrict_successful(&response)?;
-        debug!("setting cookies received from response");
-        let body: requests::UsernamePasswordLoginResponse = response.json().await?;
-        if body.authenticated {
-            debug!("user authenticated successfully");
-            Ok(token)
-        } else {
-            error!("login failed: {:?}; {:?}", body.status, body.message);
-            Err(InstagramScraperError::AuthenticationFailed {
-                status: body.status.unwrap_or_default(),
-                message: body.message.unwrap_or_default(),
-            })
+        let status = response.status();
+        if status != reqwest::StatusCode::BAD_REQUEST {
+            Self::restrict_successful(&response)?;
+        }
+        let body = response
+            .json::<requests::UsernamePasswordLoginResponse>()
+            .await;
+        match body {
+            Ok(body) if status.is_success() && body.authenticated => {
+                debug!("user authenticated successfully");
+                Ok(token)
+            }
+            Ok(body) => {
+                let reason = body.rejection_reason();
+                let status = if status.is_success() {
+                    body.status.unwrap_or_default()
+                } else {
+                    status.as_u16().to_string()
+                };
+                error!("Instagram login failed: {reason}");
+                Err(InstagramScraperError::AuthenticationFailed {
+                    status,
+                    message: reason.into(),
+                })
+            }
+            Err(_) if status == reqwest::StatusCode::BAD_REQUEST => Err(status.into()),
+            Err(error) => Err(error.into()),
         }
     }
 
@@ -577,7 +592,9 @@ mod test {
             let reason = match error {
                 InstagramScraperError::RequestFailed(status) => format!("HTTP {status}"),
                 InstagramScraperError::CsrfTokenIsMissing => "missing CSRF cookie".into(),
-                InstagramScraperError::AuthenticationFailed { .. } => "login rejected".into(),
+                InstagramScraperError::AuthenticationFailed { status, message } => {
+                    format!("{message} ({status})")
+                }
                 InstagramScraperError::Http(error) if error.is_decode() => {
                     "unexpected login response format".into()
                 }

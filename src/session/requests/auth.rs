@@ -42,9 +42,47 @@ impl UsernamePasswordLoginRequest {
 /// Response for username password login
 #[derive(Deserialize, Debug)]
 pub struct UsernamePasswordLoginResponse {
+    #[serde(default)]
     pub authenticated: bool,
     pub status: Option<String>,
     pub message: Option<String>,
+    #[serde(default)]
+    two_factor_required: bool,
+    checkpoint_url: Option<String>,
+    error_type: Option<String>,
+    user: Option<bool>,
+}
+
+impl UsernamePasswordLoginResponse {
+    pub fn rejection_reason(&self) -> &'static str {
+        if self.two_factor_required {
+            return "two-factor authentication required";
+        }
+        if self.checkpoint_url.is_some() {
+            return "account verification required";
+        }
+        for code in [self.error_type.as_deref(), self.message.as_deref()]
+            .into_iter()
+            .flatten()
+        {
+            match code {
+                "challenge_required" | "checkpoint_required" => {
+                    return "account verification required";
+                }
+                "bad_password" | "invalid_credentials" => return "credentials rejected",
+                "invalid_user" | "invalid_username" => return "username rejected",
+                "feedback_required" | "sentry_block" => return "login restricted by Instagram",
+                "rate_limit_error" | "Please wait a few minutes before you try again." => {
+                    return "login temporarily rate limited";
+                }
+                _ => {}
+            }
+        }
+        if self.user == Some(false) {
+            return "username rejected";
+        }
+        "login rejected"
+    }
 }
 
 /// Request to logout
@@ -86,6 +124,29 @@ mod test {
                 ("optIntoOneTap".to_string(), "false".to_string()),
             ]
         );
+    }
+
+    #[test]
+    fn should_classify_login_rejections_without_exposing_response_data() {
+        for (body, expected) in [
+            (
+                r#"{"status":"fail","two_factor_required":true}"#,
+                "two-factor authentication required",
+            ),
+            (
+                r#"{"message":"challenge_required"}"#,
+                "account verification required",
+            ),
+            (r#"{"error_type":"bad_password"}"#, "credentials rejected"),
+            (
+                r#"{"status":"fail","message":"unrecognized private value"}"#,
+                "login rejected",
+            ),
+        ] {
+            let response: UsernamePasswordLoginResponse = serde_json::from_str(body).unwrap();
+            assert!(!response.authenticated);
+            assert_eq!(response.rejection_reason(), expected);
+        }
     }
 
     #[test]
