@@ -10,6 +10,7 @@ env:
 
 jobs:
   build:
+    name: CI (coverage.yml)
     runs-on: ubuntu-latest
 
     steps:
@@ -18,24 +19,18 @@ jobs:
         uses: actions-rs/toolchain@v1
         with:
           toolchain: nightly
+          components: llvm-tools-preview
           override: true
-      - name: Run tests (nightly)
-        uses: actions-rs/cargo@v1
-        with:
-          command: test
-          args: --lib --features github-ci --no-fail-fast
+      - name: Install coverage tool
+        run: cargo install --locked cargo-llvm-cov --version 0.9.4
+      - name: Run library tests and collect coverage
+        run: cargo llvm-cov --lib --features github-ci --no-fail-fast --lcov --output-path lcov.info
         env:
           RUST_LOG: trace
           INSTAGRAM_USERNAME: ${{ secrets.INSTAGRAM_USERNAME }}
           INSTAGRAM_PASSWORD: ${{ secrets.INSTAGRAM_PASSWORD }}
-          CARGO_INCREMENTAL: "0"
-          RUSTFLAGS: "-Zprofile -Ccodegen-units=1 -Cinline-threshold=0 -Clink-dead-code -Coverflow-checks=off -Cpanic=abort -Zpanic_abort_tests"
-          RUSTDOCFLAGS: "-Zprofile -Ccodegen-units=1 -Cinline-threshold=0 -Clink-dead-code -Coverflow-checks=off -Cpanic=abort -Zpanic_abort_tests"
-      - name: Coverage with grcov
-        id: coverage
-        uses: actions-rs/grcov@v0.1
       - name: Coveralls
         uses: coverallsapp/github-action@v1.1.1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          path-to-lcov: ${{ steps.coverage.outputs.report }}
+          path-to-lcov: lcov.info
