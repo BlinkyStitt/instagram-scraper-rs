@@ -21,11 +21,10 @@ jobs:
         uses: actions-rs/cargo@v1
         with:
           command: test
-          args: --features github-ci --no-fail-fast
+          # The required coverage workflow runs the live account test.
+          args: --features github-ci --no-fail-fast -- --skip session::test::should_login_as_user_and_scrape_all
         env:
           RUST_LOG: trace
-          INSTAGRAM_USERNAME: ${{ secrets.INSTAGRAM_USERNAME }}
-          INSTAGRAM_PASSWORD: ${{ secrets.INSTAGRAM_PASSWORD }}
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
