@@ -581,10 +581,14 @@ mod test {
     }
 
     async fn user_login() -> Session {
-        let username =
-            std::env::var("INSTAGRAM_USERNAME").expect("missing env key INSTAGRAM_USERNAME");
-        let password =
-            std::env::var("INSTAGRAM_PASSWORD").expect("missing env key INSTAGRAM_PASSWORD");
+        let credential = |name| {
+            std::env::var(name)
+                .ok()
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| panic!("missing or empty Instagram test credential: {name}"))
+        };
+        let username = credential("INSTAGRAM_USERNAME");
+        let password = credential("INSTAGRAM_PASSWORD");
         let mut session = Session::default();
         if let Err(error) = session
             .login(Authentication::UsernamePassword { username, password })
