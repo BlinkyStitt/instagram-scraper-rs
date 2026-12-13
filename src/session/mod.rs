@@ -337,7 +337,7 @@ impl Session {
     /// Login to instagram as a guest
     async fn login_as_guest(&self) -> InstagramScraperResult<String> {
         debug!("authenticating as guest");
-        self.request_csrftoken().await
+        self.request_csrftoken(STORIES_USER_AGENT).await
     }
 
     /// Login to instagram as an authenticated user
@@ -347,7 +347,7 @@ impl Session {
         password: String,
     ) -> InstagramScraperResult<String> {
         debug!("authenticating with username and password");
-        let token = self.request_csrftoken().await?;
+        let token = self.request_csrftoken(CHROME_WIN_USER_AGENT).await?;
         let response = self
             .client
             .post(LOGIN_URL)
@@ -356,6 +356,7 @@ impl Session {
                     .form()
                     .as_slice(),
             )
+            .header(header::ACCEPT, "application/json")
             .header(header::ORIGIN, BASE_URL.trim_end_matches('/'))
             .header(header::REFERER, BASE_URL)
             .header(header::USER_AGENT, CHROME_WIN_USER_AGENT)
@@ -395,10 +396,11 @@ impl Session {
         }
     }
 
-    async fn request_csrftoken(&self) -> InstagramScraperResult<String> {
+    async fn request_csrftoken(&self, user_agent: &str) -> InstagramScraperResult<String> {
         let response = self
             .client
             .get(BASE_URL)
+            .header(header::USER_AGENT, user_agent)
             .header(header::REFERER, BASE_URL)
             .send()
             .await?;

@@ -9,8 +9,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub struct UsernamePasswordLoginRequest {
     username: String,
     enc_password: String,
-    query_params: String,
-    opt_into_one_tap: String,
 }
 
 impl UsernamePasswordLoginRequest {
@@ -24,8 +22,6 @@ impl UsernamePasswordLoginRequest {
         Self {
             username,
             enc_password,
-            query_params: "{}".to_string(),
-            opt_into_one_tap: "false".to_string(),
         }
     }
 
@@ -33,8 +29,6 @@ impl UsernamePasswordLoginRequest {
         vec![
             ("username".to_string(), self.username),
             ("enc_password".to_string(), self.enc_password),
-            ("queryParams".to_string(), self.query_params),
-            ("optIntoOneTap".to_string(), self.opt_into_one_tap),
         ]
     }
 }
@@ -78,10 +72,11 @@ impl UsernamePasswordLoginResponse {
                 _ => {}
             }
         }
-        if self.user == Some(false) {
-            return "username rejected";
+        match self.user {
+            Some(false) => "username rejected",
+            Some(true) if self.status.as_deref() == Some("ok") => "credentials rejected",
+            _ => "login rejected",
         }
-        "login rejected"
     }
 }
 
@@ -120,8 +115,6 @@ mod test {
             vec![
                 ("username".to_string(), "pippo".to_string()),
                 ("enc_password".to_string(), enc_password),
-                ("queryParams".to_string(), "{}".to_string()),
-                ("optIntoOneTap".to_string(), "false".to_string()),
             ]
         );
     }
