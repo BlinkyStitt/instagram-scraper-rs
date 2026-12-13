@@ -94,11 +94,7 @@ impl InstagramScraper {
     /// Logout from instagram account
     pub async fn logout(&mut self) -> InstagramScraperResult<()> {
         debug!("signin out from Instagram");
-        self.session.logout().await?;
-        debug!("logout ok, reinitializing session");
-        // re-initialize session
-        self.session = Session::default();
-        Ok(())
+        self.session.logout().await
     }
 
     /// Scrape profile HD picture if any. Returns the URL.

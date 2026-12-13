@@ -14,12 +14,12 @@ pub use auth::{LogoutRequest, UsernamePasswordLoginRequest, UsernamePasswordLogi
 pub use comment::CommentResponse;
 pub use post::PostResponse;
 pub use stories::{HighlightReels, ReelsMedia};
-pub use user::{Image, UserInfoResponse, UserInfoUser, WebProfileResponse};
+pub use user::{UserInfoResponse, WebProfileResponse};
 
 // -- constrants
 pub const X_CSRF_TOKEN: &str = "X-CSRFToken";
 pub const BASE_URL: &str = "https://www.instagram.com/";
-pub const LOGIN_URL: &str = concatcp!(BASE_URL, "accounts/login/ajax/");
+pub const LOGIN_URL: &str = concatcp!(BASE_URL, "api/v1/web/accounts/login/ajax/");
 pub const LOGOUT_URL: &str = concatcp!(BASE_URL, "accounts/logout/");
 pub const CHROME_WIN_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 6.1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/77.0.3865.120 Safari/537.36";
 
