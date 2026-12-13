@@ -1,9 +1,6 @@
 name: Coverage
 
 on:
-  push:
-    branches-ignore: ["main"]
-    tags: ["**"]
   pull_request:
 env:
   CARGO_TERM_COLOR: always

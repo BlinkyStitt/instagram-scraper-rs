@@ -14,7 +14,7 @@ pub use auth::{LogoutRequest, UsernamePasswordLoginRequest, UsernamePasswordLogi
 pub use comment::CommentResponse;
 pub use post::PostResponse;
 pub use stories::{HighlightReels, ReelsMedia};
-pub use user::{Image, UserInfoResponse, UserInfoUser, WebProfileResponse};
+pub use user::{UserInfoResponse, WebProfileResponse};
 
 // -- constrants
 pub const X_CSRF_TOKEN: &str = "X-CSRFToken";
