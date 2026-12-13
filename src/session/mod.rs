@@ -356,8 +356,12 @@ impl Session {
                     .form()
                     .as_slice(),
             )
+            .header(header::ORIGIN, BASE_URL.trim_end_matches('/'))
             .header(header::REFERER, BASE_URL)
+            .header(header::USER_AGENT, CHROME_WIN_USER_AGENT)
             .header(X_CSRF_TOKEN, token.clone())
+            .header("X-IG-App-ID", "936619743392459")
+            .header("X-Instagram-AJAX", "1")
             .header("X-Requested-With", "XMLHttpRequest")
             .send()
             .await?;
