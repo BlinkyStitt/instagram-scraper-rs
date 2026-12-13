@@ -21,6 +21,7 @@ const DEFAULT_COMMENTS_AMOUNT: usize = 50;
 #[derive(Debug)]
 pub struct Session {
     csrftoken: Option<String>,
+    guest: bool,
     client: Client,
 }
 
@@ -28,6 +29,7 @@ impl Default for Session {
     fn default() -> Self {
         Self {
             csrftoken: None,
+            guest: false,
             client: ClientBuilder::new()
                 .cookie_store(true)
                 .user_agent(STORIES_USER_AGENT)
@@ -43,14 +45,15 @@ impl Session {
         &mut self,
         authentication: Authentication,
     ) -> InstagramScraperResult<()> {
-        let token = match authentication {
-            Authentication::Guest => self.login_as_guest().await?,
+        let (token, guest) = match authentication {
+            Authentication::Guest => (self.login_as_guest().await?, true),
             Authentication::UsernamePassword { username, password } => {
-                self.login_as_user(username, password).await?
+                (self.login_as_user(username, password).await?, false)
             }
         };
-        debug!("login successful; csrf token: {}", token);
+        debug!("login successful");
         self.csrftoken = Some(token);
+        self.guest = guest;
         Ok(())
     }
 
@@ -307,7 +310,12 @@ impl Session {
 
     /// Logout from Instagram
     pub(crate) async fn logout(&mut self) -> InstagramScraperResult<()> {
-        if let Some(csrf_token) = self.csrftoken.as_deref() {
+        let Some(csrf_token) = self.csrftoken.as_deref() else {
+            error!("unauthenticated user; cannot logout");
+            return Err(InstagramScraperError::Unauthenticated);
+        };
+        // Guest login only collects a CSRF cookie, so it has no account session to end.
+        if !self.guest {
             let response = self
                 .client
                 .post(LOGOUT_URL)
@@ -315,11 +323,10 @@ impl Session {
                 .form(&requests::LogoutRequest::new(csrf_token.to_string()).form())
                 .send()
                 .await?;
-            Self::restrict_successful(&response)
-        } else {
-            error!("unauthenticated user; cannot logout");
-            Err(InstagramScraperError::Unauthenticated)
+            Self::restrict_successful(&response)?;
         }
+        *self = Self::default();
+        Ok(())
     }
 
     /// Returns whether session is authed
@@ -475,15 +482,20 @@ mod test {
         let mut session = Session::default();
         assert!(session.login(Authentication::Guest).await.is_ok());
         assert!(session.authed());
-        assert!(session.logout().await.is_ok());
+        session.logout().await.unwrap();
+        assert!(!session.authed());
     }
 
     #[tokio::test]
     async fn should_logout_as_guest() {
-        let mut session = Session::default();
-        assert!(session.login(Authentication::Guest).await.is_ok());
+        let mut session = Session {
+            csrftoken: Some("test-token".into()),
+            guest: true,
+            ..Session::default()
+        };
         assert!(session.authed());
-        assert!(session.logout().await.is_ok());
+        session.logout().await.unwrap();
+        assert!(!session.authed());
     }
 
     #[tokio::test]
@@ -553,10 +565,22 @@ mod test {
         let password =
             std::env::var("INSTAGRAM_PASSWORD").expect("missing env key INSTAGRAM_PASSWORD");
         let mut session = Session::default();
-        assert!(session
+        if let Err(error) = session
             .login(Authentication::UsernamePassword { username, password })
             .await
-            .is_ok());
+        {
+            // Report the failure without including cookies, credentials or response bodies.
+            let reason = match error {
+                InstagramScraperError::RequestFailed(status) => format!("HTTP {status}"),
+                InstagramScraperError::CsrfTokenIsMissing => "missing CSRF cookie".into(),
+                InstagramScraperError::AuthenticationFailed { .. } => "login rejected".into(),
+                InstagramScraperError::Http(error) if error.is_decode() => {
+                    "unexpected login response format".into()
+                }
+                _ => "login request failed".into(),
+            };
+            panic!("Instagram account login failed: {reason}");
+        }
 
         session
     }
